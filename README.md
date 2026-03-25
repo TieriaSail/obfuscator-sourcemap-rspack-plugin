@@ -68,15 +68,38 @@ module.exports = {
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `hashPattern` | `RegExp` | `/\.[0-9a-f]{6,16}\./` | Pattern to match content hash segments in filenames. Used to correlate `.js` and `.map` files across build phases when Rspack recalculates hashes. |
+| `hashPattern` | `RegExp` | `/\.[0-9a-f]{6,16}\./` | Regex to match the content hash segment in filenames (see below). |
 | `silent` | `boolean` | `false` | Suppress console output during build. |
 
-```typescript
-new ObfuscatorSourceMapRspackPlugin({
-  hashPattern: /\.[a-z0-9]{8}\./,  // custom hash pattern
-  silent: true,                     // no console output
-});
+### `hashPattern`
+
+The plugin works in two phases at different build stages. Between these phases, Rspack may recalculate the content hash, causing the same chunk to have different filenames:
+
 ```
+Phase 1 captures:  async/767.a1b2c3d4.js
+Phase 2 sees:      async/767.e5f6a7b8.js.map
+```
+
+The plugin strips the hash portion to match them as the same chunk (`async/767.js`). The default pattern `/\.[0-9a-f]{6,16}\./` matches a dot-separated segment of 6–16 lowercase hex characters, which covers most build tools.
+
+**Most users do not need to change this.** Only customize it if your build output uses a non-standard hash format:
+
+```typescript
+// Default — works for most projects (Rspack, webpack, Vite, etc.)
+new ObfuscatorSourceMapRspackPlugin()
+
+// Custom — if your hashes include uppercase letters or other characters
+new ObfuscatorSourceMapRspackPlugin({
+  hashPattern: /\.[a-zA-Z0-9]{8,20}\./,
+})
+
+// Custom — if your hashes are shorter (e.g. 4 characters)
+new ObfuscatorSourceMapRspackPlugin({
+  hashPattern: /\.[0-9a-f]{4,16}\./,
+})
+```
+
+**How to check your hash format:** look at your build output filenames (e.g. `main.a3f8b2c1.js`). If the hash segment is lowercase hex and 6–16 characters, the default works fine.
 
 ## How It Works
 

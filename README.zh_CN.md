@@ -68,15 +68,38 @@ module.exports = {
 
 | 选项 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `hashPattern` | `RegExp` | `/\.[0-9a-f]{6,16}\./` | 用于匹配文件名中 content hash 段的正则。Rspack 在混淆后可能重新计算 hash，导致 `.js` 和 `.map` 文件名不同，插件通过去除 hash 来匹配同一 chunk。 |
+| `hashPattern` | `RegExp` | `/\.[0-9a-f]{6,16}\./` | 用于匹配文件名中 content hash 段的正则（详见下方说明）。 |
 | `silent` | `boolean` | `false` | 静默模式，构建时不输出日志。 |
 
-```typescript
-new ObfuscatorSourceMapRspackPlugin({
-  hashPattern: /\.[a-z0-9]{8}\./,  // 自定义 hash 匹配模式
-  silent: true,                     // 不输出日志
-});
+### `hashPattern`
+
+插件分两个阶段工作。在这两个阶段之间，Rspack 可能会重新计算 content hash，导致同一个 chunk 的文件名不同：
+
 ```
+Phase 1 捕获时：async/767.a1b2c3d4.js
+Phase 2 替换时：async/767.e5f6a7b8.js.map
+```
+
+插件通过去除 hash 部分来匹配同一个 chunk（`async/767.js`）。默认正则 `/\.[0-9a-f]{6,16}\./` 匹配由点分隔的 6-16 位小写十六进制字符，覆盖大多数构建工具的默认配置。
+
+**大多数用户不需要修改此项。** 只有当你的构建产物使用了非标准的 hash 格式时才需要自定义：
+
+```typescript
+// 默认 — 适用于大多数项目（Rspack、webpack、Vite 等）
+new ObfuscatorSourceMapRspackPlugin()
+
+// 自定义 — 如果 hash 包含大写字母或其他字符
+new ObfuscatorSourceMapRspackPlugin({
+  hashPattern: /\.[a-zA-Z0-9]{8,20}\./,
+})
+
+// 自定义 — 如果 hash 较短（如 4 个字符）
+new ObfuscatorSourceMapRspackPlugin({
+  hashPattern: /\.[0-9a-f]{4,16}\./,
+})
+```
+
+**如何确认你的 hash 格式：** 查看构建产物的文件名（如 `main.a3f8b2c1.js`）。如果 hash 部分是小写十六进制且长度在 6-16 位之间，默认配置即可。
 
 ## 工作原理
 
